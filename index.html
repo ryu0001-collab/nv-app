@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NV会計</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NV会計">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EEEBE5">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #EEEBE5; overflow: hidden; }
+  iframe { position: fixed; left: 0; right: 0; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom);
+    width: 100%; height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border: 0; }
+</style>
+</head>
+<body>
+<!-- 中身はGoogle Apps Scriptの登録アプリ。このページはホーム画面のアイコンと全画面表示のための入り口 -->
+<iframe src="https://script.google.com/macros/s/AKfycbzqLNy4IdnitoPQOZIrsFPyxIb3WjT-UjerroDMf4aUCCk0qXuA1mxebACZa56iX-g/exec" title="NV会計" allow="camera; clipboard-write"></iframe>
+</body>
+</html>
