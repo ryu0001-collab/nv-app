@@ -21,5 +21,22 @@
 <body>
 <!-- 中身はGoogle Apps Scriptの登録アプリ。このページはホーム画面のアイコンと全画面表示のための入り口 -->
 <iframe src="https://script.google.com/macros/s/AKfycbzqLNy4IdnitoPQOZIrsFPyxIb3WjT-UjerroDMf4aUCCk0qXuA1mxebACZa56iX-g/exec" title="NV会計" allow="camera; clipboard-write"></iframe>
+<script>
+  // 中のアプリ（Google Apps Script）から合言葉・名前・端末IDを預かり、ブラウザを閉じても覚えておく
+  window.addEventListener('message', function (e) {
+    var host = '';
+    try { host = new URL(e.origin).hostname; } catch (err) { return; }
+    if (!/\.googleusercontent\.com$/.test(host)) return;
+    var d = e.data || {};
+    var cur = {};
+    try { cur = JSON.parse(localStorage.getItem('nv.store') || '{}'); } catch (err) {}
+    if (d.nv === 'get') {
+      e.source.postMessage({ nv: 'data', data: cur }, e.origin);
+    } else if (d.nv === 'set' && d.kv && typeof d.kv === 'object') {
+      Object.keys(d.kv).forEach(function (k) { if (/^nv\.(pass|name|device)$/.test(k)) cur[k] = String(d.kv[k] || ''); });
+      localStorage.setItem('nv.store', JSON.stringify(cur));
+    }
+  });
+</script>
 </body>
 </html>
