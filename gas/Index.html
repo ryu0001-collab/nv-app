@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEEBE5">
+<title>NV会計</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Oswald:wght@500;600&display=swap">
+<style>
+  :root {
+    --paper: #EEEBE5; --paper-2: #E2DED6; --slip: #F7F5F0; --ink: #1E2023; --sub: #5E6369; --rule: #CFCAC0; --rust: #C2602F;
+    --sans: "Noto Sans JP", -apple-system, sans-serif; --serif: "Noto Sans JP", -apple-system, sans-serif; --num: Oswald, "Noto Sans JP", sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.5; }
+  button, input, select { font: inherit; color: inherit; }
+  .num { font-family: var(--num); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .wrap { max-width: 430px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top) + 16px) 20px 8px; }
+  header .brand { font-family: var(--serif); font-weight: 900; font-size: 16px; letter-spacing: .04em; }
+  header .who { background: none; border: 0; min-height: 44px; padding: 0; color: var(--sub); font-size: 14px; }
+  main { flex: 1; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; padding: 0 20px calc(env(safe-area-inset-bottom) + 64px); }
+  .actions { margin-top: 32px; }
+  .actions .small { margin: 0 0 8px; }
+  .screen.on { display: flex; animation: in .18s ease-out; }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  h2 { font-size: 14px; font-weight: 700; margin: 32px 0 8px; }
+  h1.title { font-family: var(--serif); font-weight: 900; font-size: 24px; letter-spacing: .02em; margin: 16px 0 0; }
+  .sub { color: var(--sub); font-size: 14px; }
+  .small { color: var(--sub); font-size: 12px; }
+  .spacer { flex: 1; min-height: 24px; }
+
+  /* 伝票 */
+  .slip { position: relative; background: var(--slip); border: 1px solid var(--rule); border-radius: 4px; padding: 32px 20px 24px; margin-top: 8px; }
+  .slip .holes { position: absolute; top: 12px; left: 0; right: 0; display: flex; justify-content: center; gap: 16px; }
+  .slip .holes span { width: 10px; height: 10px; border-radius: 50%; background: var(--paper); border: 1px solid var(--rule); }
+  .slip .head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: var(--sub); letter-spacing: .08em; }
+  .big { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 64px; line-height: 1.1; margin-top: 8px; }
+  .perf { border-top: 1px dashed var(--rule); margin: 16px 0; }
+
+  /* 台帳の行 */
+  .rows { border-top: 1px solid var(--rule); }
+  .r { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  .r .t { flex: 1; min-width: 0; font-size: 14px; }
+  .r .t small { display: block; color: var(--sub); font-size: 12px; }
+  .r .a { font-family: var(--num); font-variant-numeric: tabular-nums; font-size: 16px; white-space: nowrap; text-align: right; }
+  .r.link { width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; cursor: pointer; }
+  .r.done { opacity: .45; transition: opacity .2s; }
+  .rust { color: var(--rust); }
+  .rowbtn { min-height: 44px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; font-size: 14px; white-space: nowrap; cursor: pointer; }
+
+  /* ボタン */
+  .btn { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 56px; padding: 0 20px; border: 0; border-radius: 4px;
+    background: var(--ink); color: var(--paper); font-weight: 700; font-size: 16px; cursor: pointer; text-align: left; }
+  .btn.line { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+  .btn:disabled { opacity: .4; }
+  .btn + .btn, .btn.line { margin-top: 8px; }
+  .textbtn { background: none; border: 0; min-height: 44px; padding: 0; color: var(--sub); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+  svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* 入力（伝票の記入欄） */
+  .field { display: block; padding: 8px 0 0; border-bottom: 1px solid var(--ink); }
+  .field span { display: block; font-size: 12px; color: var(--sub); }
+  .field input, .field select { width: 100%; border: 0; background: transparent; padding: 4px 0 8px; font-size: 16px; outline: none; border-radius: 0; -webkit-appearance: none; appearance: none; }
+  .field input.amount { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 40px; padding: 0 0 4px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt { min-height: 44px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 4px; background: transparent; font-size: 14px; cursor: pointer; }
+  .opt.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  input[type=password], input.plain { width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 4px; background: var(--slip); font-size: 16px; }
+
+  /* 工程表示 */
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+  .steps div { border-top: 2px solid var(--rule); padding-top: 6px; font-size: 12px; color: var(--sub); }
+  .steps div b { font-family: var(--num); font-weight: 500; margin-right: 4px; }
+  .steps div.on { border-color: var(--ink); color: var(--ink); }
+
+  .photo { display: flex; gap: 16px; align-items: flex-start; margin-top: 16px; }
+  .photo img { width: 72px; height: 96px; object-fit: cover; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper-2); }
+  .progress { height: 2px; background: var(--rule); overflow: hidden; margin-top: 8px; }
+  .progress i { display: block; height: 100%; width: 40%; background: var(--ink); animation: bar 1.2s ease-in-out infinite; }
+  @keyframes bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+  .part { padding: 8px 0 16px; border-bottom: 1px solid var(--rule); }
+  .part .ph { display: flex; justify-content: space-between; align-items: center; }
+  .diff { font-size: 14px; margin-top: 8px; }
+
+  /* 収入 */
+  .tier { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; min-height: 64px; border-bottom: 1px solid var(--rule); }
+  .tier .lab { font-size: 14px; font-weight: 500; }
+  .tier .pr { display: flex; align-items: baseline; gap: 4px; }
+  .tier .pr input { width: 72px; border: 0; border-bottom: 1px solid var(--ink); background: transparent; font-family: var(--num); font-size: 20px; padding: 2px 0; border-radius: 0; text-align: right; }
+  .stepper { display: flex; align-items: center; }
+  .stepper button { width: 44px; height: 44px; border: 1px solid var(--ink); background: transparent; border-radius: 4px; font-size: 20px; line-height: 1; cursor: pointer; }
+  .stepper input { width: 44px; border: 0; background: transparent; text-align: center; font-family: var(--num); font-size: 24px; }
+
+  /* 登録完了の伝票 */
+  .receipt { position: relative; background: var(--slip); margin-top: 24px; padding: 32px 28px 24px; }
+  .receipt::before, .receipt::after { content: ""; position: absolute; left: 0; right: 0; border-top: 6px dotted var(--paper); }
+  .receipt::before { top: -3px; } .receipt::after { bottom: -3px; }
+  .receipt .punch { position: absolute; left: 8px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--paper); border: 1px solid var(--rule); }
+  .receipt .no { font-family: var(--num); font-size: 14px; color: var(--sub); letter-spacing: .08em; }
+
+  /* 判子 */
+  .stamp { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1.5px solid var(--ink); border-radius: 50%;
+    font-family: var(--serif); font-weight: 700; font-size: 16px; transform: rotate(-12deg); }
+  .stamp.pop { animation: stamp .2s ease-out; }
+  @keyframes stamp { from { transform: rotate(-12deg) scale(1.6); opacity: 0; } to { transform: rotate(-12deg) scale(1); opacity: 1; } }
+
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 40px); max-width: 390px; bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 20;
+    background: var(--ink); color: var(--paper); border-radius: 4px; padding: 12px 16px; display: none; font-size: 14px; align-items: center; justify-content: space-between; gap: 12px; }
+  #toast button { background: none; border: 1px solid var(--paper); color: var(--paper); border-radius: 4px; min-height: 36px; padding: 0 12px; font-size: 14px; }
+  #busy { position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column; justify-content: flex-start; background: rgba(238,235,229,.7); }
+  #busy .progress { margin: 0; }
+  #busy p { margin: 12px 20px; font-size: 14px; }
+  .check { display: flex; gap: 12px; align-items: center; min-height: 44px; margin-top: 8px; font-size: 14px; color: var(--rust); }
+  .check input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; }
+  .photo img { cursor: zoom-in; }
+  #viewer { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; background: var(--ink); color: var(--paper); overflow: auto; }
+  #viewer img { width: 100%; height: auto; }
+  #viewer p { margin: 12px 20px; font-size: 14px; }
+  .who-line { margin: 24px 0 8px; }
+  .who-line b { color: var(--ink); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="brand">NV会計</span>
+  <button id="whoBtn" class="who hidden" onclick="go('who')"></button>
+</header>
+<main>
+
+  <!-- 合言葉 -->
+  <section class="screen" id="s-lock">
+    <h1 class="title">合言葉</h1>
+    <p class="sub">プロジェクトの合言葉を入れてください。最初の1回だけです。</p>
+    <input type="password" id="pass" autocomplete="current-password" aria-label="合言葉">
+    <p class="small rust" id="lockMsg"></p>
+    <div class="spacer"></div>
+    <button class="btn" onclick="unlock()">はじめる</button>
+  </section>
+
+  <!-- 名前 -->
+  <section class="screen" id="s-who">
+    <h1 class="title">名前</h1>
+    <p class="sub">あなたの名前を選んでください。次からは自動で入ります。</p>
+    <div class="opts" id="memberChips"></div>
+    <h2>リストにない場合</h2>
+    <input type="text" class="plain" id="newName" placeholder="フルネーム" aria-label="フルネーム">
+    <div class="spacer"></div>
+    <button class="btn" onclick="setName(val('newName'))">この名前にする</button>
+  </section>
+
+  <!-- ホーム -->
+  <section class="screen" id="s-home">
+    <div id="adminSummary" class="hidden">
+      <div class="slip">
+        <div class="holes" aria-hidden="true"><span></span><span></span></div>
+        <div class="head"><span>運用金の残高</span><span class="num" id="today"></span></div>
+        <div class="big" id="bal">-</div>
+      </div>
+      <h2>要対応</h2>
+      <div class="rows">
+        <button class="r link" onclick="openAdmin()"><span class="t" style="font-size:16px">未回収</span><span class="sub" id="uncCount"></span><span class="a" id="uncTotal" style="font-size:24px"></span></button>
+        <button class="r link" onclick="openAdmin()"><span class="t" style="font-size:16px">精算待ち</span><span class="sub" id="pendCount"></span><span class="a" id="pendTotal" style="font-size:24px"></span></button>
+      </div>
+    </div>
+    <div id="memberIntro">
+      <h1 class="title">登録</h1>
+      <p class="sub">立て替えた支出はレシートを撮るだけ。収入は人数か金額を入れてください。</p>
+    </div>
+
+    <div class="actions">
+      <p class="small">レシート全体が入るように、まっすぐ撮ってください。</p>
+      <label class="btn" for="cam">
+        <span>支出を登録</span>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      </label>
+      <input type="file" id="cam" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
+      <button class="btn line" onclick="startIncome()">収入を登録</button>
+      <button class="textbtn" onclick="startExpense(null)">レシートなしで支出を登録</button>
+    </div>
+
+    <h2>この端末の登録</h2>
+    <div class="rows" id="recent"><div class="r"><span class="t sub">まだありません</span></div></div>
+    <p class="small">間違えたときは「取り消す」を押してください。取り消せるのは24時間以内です。</p>
+  </section>
+
+  <!-- 支出 -->
+  <section class="screen" id="s-exp">
+    <h1 class="title">支出</h1>
+    <div class="steps" id="steps">
+      <div><b>1</b>撮影</div><div><b>2</b>確認</div><div><b>3</b>用途</div><div><b>4</b>精算</div>
+    </div>
+    <div class="photo" id="photoCard">
+      <img id="preview" class="hidden" alt="撮ったレシート（押すと拡大）" onclick="openViewer()">
+      <div style="flex:1">
+        <div class="sub" id="ocrMsg"></div>
+        <div class="progress hidden" id="ocrBar"><i></i></div>
+        <label class="textbtn" for="cam2" style="display:inline-flex;align-items:center">撮り直す</label>
+        <input type="file" id="cam2" accept="image/*" capture="environment" class="hidden" onchange="onPhoto(this)">
+      </div>
+    </div>
+    <label class="field" style="margin-top:16px"><span>金額（合計）</span>
+      <input type="number" inputmode="numeric" class="amount" id="expTotal" placeholder="0" oninput="renderParts()"></label>
+    <label class="check hidden" id="checkBox"><input type="checkbox" id="checkAmt"><span>レシートの「合計」と同じ金額であることを確認しました</span></label>
+    <div class="grid2">
+      <label class="field"><span>購入日</span><input type="date" id="expDate" onchange="syncEventDates()"></label>
+      <label class="field"><span>お店</span><input type="text" id="expStore" placeholder="例：コーナン"></label>
+    </div>
+    <div id="parts"></div>
+    <button class="textbtn" id="splitBtn" onclick="addPart()">用途の違うものが混ざっている（行を分ける）</button>
+    <p class="small" style="margin-top:24px">立て替えた分は、PayPayで精算します。</p>
+    <div class="spacer"></div>
+    <p class="small who-line" id="expWho"></p>
+    <button class="btn" id="expSubmit" onclick="submitExpense()">登録する</button>
+    <button class="btn line" onclick="goBack('exp')">戻る</button>
+  </section>
+
+  <!-- 収入 -->
+  <section class="screen" id="s-inc">
+    <h1 class="title">収入</h1>
+    <div class="opts" id="incCat" style="margin-top:16px">
+      <button class="opt" data-v="yakitori">焼き鳥会</button>
+      <button class="opt" data-v="event">他イベントの参加費</button>
+      <button class="opt" data-v="sale">物の売却</button>
+      <button class="opt" data-v="other">その他</button>
+    </div>
+    <p class="small" id="incPick">まず種類を選んでください。</p>
+    <div id="incBody" class="hidden">
+    <div id="incEventBox" class="hidden">
+      <label class="field"><span>イベント名</span><input type="text" id="incEvent" list="eventList" placeholder="例：BBQ、映画祭"></label>
+      <datalist id="eventList"></datalist>
+    </div>
+    <label class="field"><span id="incDateLabel">日付</span><input type="date" id="incDate"></label>
+    <div id="tiersBox" style="margin-top:8px">
+      <div class="tier" data-label="社会人">
+        <span class="lab">社会人</span>
+        <span class="pr"><span class="small">¥</span><input type="number" inputmode="numeric" class="price" aria-label="社会人の料金" oninput="calcInc()"></span>
+        <span class="stepper"><button onclick="step(this,-1)" aria-label="社会人を1人減らす">−</button><input type="number" inputmode="numeric" class="count" value="0" aria-label="社会人の人数" oninput="calcInc()"><button onclick="step(this,1)" aria-label="社会人を1人増やす">＋</button></span>
+      </div>
+      <div class="tier" data-label="学生">
+        <span class="lab">学生</span>
+        <span class="pr"><span class="small">¥</span><input type="number" inputmode="numeric" class="price" aria-label="学生の料金" oninput="calcInc()"></span>
+        <span class="stepper"><button onclick="step(this,-1)" aria-label="学生を1人減らす">−</button><input type="number" inputmode="numeric" class="count" value="0" aria-label="学生の人数" oninput="calcInc()"><button onclick="step(this,1)" aria-label="学生を1人増やす">＋</button></span>
+      </div>
+      <button class="textbtn" id="flatBtn" onclick="toggleFlat()">料金区分を使わず金額を直接入れる</button>
+    </div>
+    <div id="flatBox" class="hidden">
+      <label class="field"><span>内容</span><input type="text" id="incDesc" placeholder="例：金属売却 6.5kg"></label>
+      <label class="field"><span>金額</span><input type="number" inputmode="numeric" class="amount" id="incAmount" placeholder="0" oninput="calcInc()"></label>
+    </div>
+    <div style="margin-top:24px"><span class="small">合計</span><div class="big" id="incTotal">¥0</div></div>
+    <label class="field"><span>現金を今持っている人（必ず選ぶ）</span><select id="holder"></select></label>
+    <p class="small" id="holderHint"></p>
+    </div>
+    <div class="spacer"></div>
+    <p class="small who-line" id="incWho"></p>
+    <button class="btn" id="incSubmit" onclick="submitIncome()">登録する</button>
+    <button class="btn line" onclick="goBack('inc')">戻る</button>
+  </section>
+
+  <!-- 登録完了（伝票） -->
+  <section class="screen" id="s-done">
+    <div class="receipt">
+      <span class="punch" aria-hidden="true"></span>
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <span class="no" id="slipNo"></span><span class="num small" id="slipDate"></span>
+      </div>
+      <div class="small" style="margin-top:16px" id="slipKind"></div>
+      <div id="slipItems" style="margin-top:4px"></div>
+      <div class="perf"></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <span class="small">合計</span><span class="big" id="slipTotal" style="font-size:40px;margin:0"></span>
+      </div>
+      <div class="small" id="slipBal" style="text-align:right"></div>
+    </div>
+    <p class="sub" style="margin-top:24px">登録しました。24時間以内なら取り消せます。</p>
+    <button class="textbtn" id="slipUndo">この登録を取り消す</button>
+    <div class="spacer"></div>
+    <button class="btn" onclick="go('home')">ホームに戻る</button>
+  </section>
+
+  <!-- 管理 -->
+  <section class="screen" id="s-admin">
+    <h1 class="title">管理</h1>
+    <h2 style="display:flex;justify-content:space-between"><span>精算待ち</span><span class="num rust" id="pendSum"></span></h2>
+    <div class="rows" id="pending"></div>
+    <h2 style="display:flex;justify-content:space-between"><span>未回収</span><span class="num rust" id="uncSum"></span></h2>
+    <div class="rows" id="uncollected"></div>
+    <div class="spacer"></div>
+    <button class="btn line" onclick="go('home')">ホームに戻る</button>
+  </section>
+</main>
+</div>
+
+<div id="viewer" onclick="this.style.display='none'"><img id="viewerImg" alt="撮ったレシート"><p>もう一度押すと閉じます</p></div>
+<div id="toast" role="status"></div>
+<div id="busy"><div class="progress"><i></i></div><p>送信中…</p></div>
+
+<script>
+// 入り口のページ（Vercel）に合言葉・名前・端末IDを預けて、ブラウザを閉じても覚えておく
+const TOP_ORIGIN = 'https://nv-app-ten.vercel.app';
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) {
+    try { localStorage.setItem(k, v); } catch (e) {}
+    try { window.top.postMessage({ nv: 'set', kv: { [k]: v } }, TOP_ORIGIN); } catch (e) {}
+  },
+  fromTop() {
+    return new Promise(res => {
+      if (window.top === window) return res(null);
+      const t = setTimeout(() => res(null), 1200);
+      window.addEventListener('message', function h(e) {
+        if (e.origin !== TOP_ORIGIN || !e.data || e.data.nv !== 'data') return;
+        clearTimeout(t); window.removeEventListener('message', h); res(e.data.data || {});
+      });
+      try { window.top.postMessage({ nv: 'get' }, TOP_ORIGIN); } catch (e) { clearTimeout(t); res(null); }
+    });
+  },
+};
+const S = {
+  pass: store.get('nv.pass'),
+  name: store.get('nv.name'),
+  device: store.get('nv.device'),
+  init: null,
+  admin: null,          // getAdmin の結果（管理者のみ）
+  receipt: null,        // {fileId,url}
+  uploading: null,      // Promise
+  hasPhoto: false,
+  parts: [],            // [{category,eventName,eventDate,desc,amount}]
+  settle: 'paypay',      // 精算はPayPayのみ
+  needCheck: false,     // 読み取った金額の確認が必要か
+  incCat: '',
+  sending: false,       // 二重送信の防止
+  flat: false,
+};
+const CATS = [
+  ['yakitori', '焼き鳥会'], ['equipment', '焼き鳥設備費'], ['event', 'その他イベント'], ['common', '部屋・共通の備品'],
+];
+
+// ---- 共通 ----
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+const yen = n => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
+const signed = n => (n >= 0 ? '+' : '−') + Math.abs(Math.round(Number(n) || 0)).toLocaleString('ja-JP');
+function call(fn, ...args) {
+  return new Promise((res, rej) => { const r = google.script.run.withSuccessHandler(res).withFailureHandler(rej); r[fn](...args); });
+}
+function go(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+  $('s-' + name).classList.add('on');
+  window.scrollTo(0, 0);
+}
+function toast(msg, action) {
+  const t = $('toast');
+  t.innerHTML = '';
+  const s = document.createElement('span'); s.textContent = msg; t.append(s);
+  if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = action.fn; t.append(b); }
+  t.style.display = 'flex';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', action ? 8000 : 3500);
+}
+function busy(on, msg) { $('busy').querySelector('p').textContent = msg || '送信中…'; $('busy').style.display = on ? 'flex' : 'none'; }
+function today() { return iso(new Date()); }
+function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dotDate(s) { return s.replace(/-/g, '.'); }
+function nextThursday(s) { const d = new Date(s + 'T00:00:00'); const add = (4 - d.getDay() + 7) % 7; d.setDate(d.getDate() + add); return iso(d); }
+function lastThursday(s) { const d = new Date(s + 'T00:00:00'); const sub = (d.getDay() - 4 + 7) % 7; d.setDate(d.getDate() - sub); return iso(d); }
+function chipGroup(id, current, onPick) {
+  const box = $(id);
+  box.querySelectorAll('.opt').forEach(c => {
+    c.classList.toggle('on', c.dataset.v === current);
+    c.onclick = () => { box.querySelectorAll('.opt').forEach(x => x.classList.remove('on')); c.classList.add('on'); onPick(c.dataset.v); };
+  });
+}
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+function withWeekday(s) { if (!s) return ''; const d = new Date(s + 'T00:00:00'); return s.slice(5).replace('-', '/') + '（' + WD[d.getDay()] + '）'; }
+function whoLine(id) { $(id).innerHTML = '登録者：<b>' + esc(label(S.name)) + '</b>　違う場合は右上の名前を押して変えてください'; }
+function bigAmountOk(n) { return n < 30000 || confirm(yen(n) + ' で合っていますか？　桁を打ち間違えていないか確認してください。'); }
+function isDuplicateError(e) { return /DUPLICATE:/.test(String(e && e.message || e)); }
+function goBack(kind) {
+  const dirty = kind === 'exp'
+    ? (Number($('expTotal').value) > 0 || S.parts.some(p => p.category || p.desc) || S.hasPhoto)
+    : (!!S.incCat && (calcInc() > 0 || !!$('holder').value));
+  if (dirty && !confirm('入力した内容は登録されずに消えます。戻りますか？')) return;
+  go('home');
+}
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+// ---- 起動 ----
+async function boot() {
+  const top = await store.fromTop();
+  if (top) {
+    ['pass', 'name', 'device'].forEach(k => {
+      const v = top['nv.' + k];
+      if (v && !S[k]) { S[k] = v; try { localStorage.setItem('nv.' + k, v); } catch (e) {} }
+    });
+  }
+  if (!S.device) S.device = 'd' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  store.set('nv.device', S.device);
+  if (S.pass) store.set('nv.pass', S.pass);
+  if (S.name) store.set('nv.name', S.name);
+  if (!S.pass) return go('lock');
+  try {
+    S.init = await call('getInit', S.pass);
+  } catch (e) {
+    store.set('nv.pass', ''); S.pass = '';
+    $('lockMsg').textContent = e.message || String(e);
+    return go('lock');
+  }
+  renderMembers();
+  $('eventList').innerHTML = S.init.events.map(e => '<option value="' + esc(e) + '">').join('');
+  $('adminSummary').classList.toggle('hidden', !S.init.isAdmin);
+  $('memberIntro').classList.toggle('hidden', S.init.isAdmin);
+  if (!S.name) return go('who');
+  showWho(); go('home'); loadRecent(); loadSummary();
+}
+async function unlock() {
+  S.pass = val('pass');
+  store.set('nv.pass', S.pass);
+  $('lockMsg').textContent = '';
+  boot();
+}
+function label(name) { const m = (S.init && S.init.members || []).find(x => x.name === name); return m ? m.label : name; }
+function renderMembers() {
+  $('memberChips').innerHTML = '';
+  S.init.members.forEach(m => {
+    const c = document.createElement('button'); c.className = 'opt' + (m.name === S.name ? ' on' : ''); c.textContent = m.label;
+    c.onclick = () => setName(m.name); $('memberChips').append(c);
+  });
+}
+function setName(n) {
+  if (!n) return;
+  S.name = n; store.set('nv.name', n);
+  showWho(); go('home'); loadRecent(); loadSummary();
+}
+function showWho() { $('whoBtn').textContent = label(S.name); $('whoBtn').classList.remove('hidden'); }
+
+// 管理者のホーム：残高と要対応
+async function loadSummary() {
+  if (!S.init || !S.init.isAdmin) return;
+  $('today').textContent = dotDate(today());
+  $('bal').textContent = yen(S.init.balance);
+  try { S.admin = await call('getAdmin', S.pass); renderSummary(); } catch (e) { /* 表示だけなので無視 */ }
+}
+function renderSummary() {
+  const d = S.admin; if (!d) return;
+  $('bal').textContent = yen(d.balance);
+  const groups = (list, key) => new Set(list.map(key)).size;
+  const uN = groups(d.uncollected, r => r.holder + '|' + r.date), uS = d.uncollected.reduce((a, r) => a + r.amount, 0);
+  const pN = groups(d.pending, r => r.name), pS = d.pending.reduce((a, r) => a - r.amount, 0);
+  $('uncCount').textContent = uN + '件'; $('uncTotal').textContent = yen(uS);
+  $('pendCount').textContent = pN + '件'; $('pendTotal').textContent = yen(pS);
+  [['uncCount', uN], ['uncTotal', uN], ['pendCount', pN], ['pendTotal', pN]].forEach(([id, n]) => $(id).classList.toggle('rust', n > 0));
+}
+
+// ---- 支出 ----
+function onPhoto(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  startExpense(file);
+}
+function startExpense(file) {
+  S.receipt = null; S.uploading = null; S.hasPhoto = !!file;
+  S.parts = [{ category: '', eventName: '', eventDate: '', desc: '', amount: '' }];
+  whoLine('expWho');
+  $('expTotal').value = ''; $('expStore').value = ''; $('expDate').value = today();
+  S.needCheck = false; $('checkAmt').checked = false; $('checkBox').classList.add('hidden');
+  syncEventDates();
+  $('photoCard').classList.toggle('hidden', !file);
+  $('preview').classList.add('hidden');
+  renderParts();
+  go('exp');
+  if (file) handlePhoto(file);
+}
+function updateSteps() {
+  const total = Number($('expTotal').value) || 0;
+  let s = S.hasPhoto ? 2 : 2;
+  if (total > 0) s = 3;
+  if (total > 0 && S.parts.every(p => p.category)) s = 4;
+  $('steps').querySelectorAll('div').forEach((d, i) => d.classList.toggle('on', i < s));
+}
+async function handlePhoto(file) {
+  $('ocrMsg').textContent = '読み取り中…　このまま用途を選べます。';
+  $('ocrBar').classList.remove('hidden');
+  $('expSubmit').disabled = true;
+  const dataUrl = await resize(file, 1600, 0.82);
+  $('preview').src = dataUrl; $('preview').classList.remove('hidden');
+  S.uploading = call('uploadReceipt', S.pass, dataUrl.split(',')[1]).then(r => {
+    S.receipt = { fileId: r.fileId, url: r.url };
+    const o = r.ocr || {};
+    const got = [];
+    if (o.total && !val('expTotal')) { $('expTotal').value = o.total; got.push('金額'); }
+    if (o.date) { $('expDate').value = o.date; syncEventDates(); got.push('日付'); }
+    if (o.store && !val('expStore')) { $('expStore').value = o.store; got.push('お店'); }
+    if (o.total && o.confidence !== 'high') {
+      // 手がかりが一致しなかったときは、確認のチェックを必須にする
+      S.needCheck = true; $('checkBox').classList.remove('hidden');
+      $('ocrMsg').innerHTML = '<span class="rust">金額の読み取りに自信がありません。</span>写真を押して拡大し、レシートの「合計」と見比べてください。';
+    } else if (o.total) {
+      $('ocrMsg').textContent = got.join('・') + 'を読み取りました。金額がレシートの「合計」と同じか確認してください。';
+    } else {
+      $('ocrMsg').textContent = '写真を保存しました。合計の金額を入れてください。';
+    }
+    renderParts();
+  }).catch(e => {
+    $('ocrMsg').innerHTML = '<span class="rust">写真を保存できませんでした。</span>撮り直すか、写真なしで登録できます。';
+  }).finally(() => { $('ocrBar').classList.add('hidden'); $('expSubmit').disabled = false; });
+}
+function resize(file, max, q) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      res(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+function syncEventDates() {
+  const d = $('expDate').value || today();
+  S.parts.forEach(p => { if (!p.eventDateTouched) p.eventDate = nextThursday(d); });
+  renderParts();
+}
+function addPart() {
+  S.parts.push({ category: '', eventName: '', eventDate: nextThursday($('expDate').value || today()), desc: '', amount: '' });
+  renderParts();
+}
+function splitDiff() {
+  const total = Number($('expTotal').value) || 0;
+  return total - S.parts.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+}
+function renderParts() {
+  const box = $('parts'); box.innerHTML = '';
+  const split = S.parts.length > 1;
+  S.parts.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'part';
+    el.innerHTML =
+      (split ? '<div class="ph"><span class="small num">' + String(i + 1).padStart(2, '0') + '</span>' + (i ? '<button class="textbtn" data-rm>この行を消す</button>' : '') + '</div>' : '') +
+      '<h2 style="margin-top:16px">用途</h2><div class="opts">' +
+      CATS.map(([v, l]) => '<button class="opt' + (p.category === v ? ' on' : '') + '" data-c="' + v + '">' + l + '</button>').join('') + '</div>' +
+      (p.category === 'event' ? '<label class="field"><span>イベント名</span><input type="text" list="eventList" data-k="eventName" placeholder="例：BBQ" value="' + esc(p.eventName) + '"></label>' : '') +
+      ((p.category === 'yakitori' || p.category === 'equipment') ? '<label class="field"><span>どの回の焼き鳥会か（開催日：' + withWeekday(p.eventDate) + '）</span><input type="date" data-k="eventDate" value="' + p.eventDate + '" onchange="this.previousSibling.textContent=\'どの回の焼き鳥会か（開催日：\' + withWeekday(this.value) + \'）\'"></label>' : '') +
+      '<label class="field"><span>何を買ったか（空欄ならお店の名前で登録）</span><input type="text" data-k="desc" placeholder="例：食材、炭、紙皿" value="' + esc(p.desc) + '"></label>' +
+      (split ? '<label class="field"><span>この行の金額</span><input type="number" inputmode="numeric" class="num" data-k="amount" value="' + esc(p.amount) + '"></label>' : '');
+    el.querySelectorAll('[data-c]').forEach(c => c.onclick = () => {
+      p.category = c.dataset.c; renderParts();
+    });
+    el.querySelectorAll('[data-k]').forEach(inp => inp.oninput = () => {
+      p[inp.dataset.k] = inp.value;
+      if (inp.dataset.k === 'eventDate') p.eventDateTouched = true;
+      if (inp.dataset.k === 'amount') showDiff();
+    });
+    const rm = el.querySelector('[data-rm]'); if (rm) rm.onclick = () => { S.parts.splice(i, 1); renderParts(); };
+    box.append(el);
+  });
+  if (split) { const d = document.createElement('div'); d.className = 'diff'; d.id = 'diff'; box.append(d); showDiff(); }
+  $('splitBtn').textContent = split ? '行を足す' : '用途の違うものが混ざっている（行を分ける）';
+  updateSteps();
+  const t = Number($('expTotal').value) || 0;
+  $('expSubmit').textContent = t > 0 ? yen(t) + ' で登録する' : '登録する';
+}
+function openViewer() { $('viewerImg').src = $('preview').src; $('viewer').style.display = 'flex'; }
+function showDiff() {
+  const el = $('diff'); if (!el) return;
+  const d = splitDiff();
+  el.className = 'diff' + (d !== 0 ? ' rust' : ' sub');
+  el.textContent = d === 0 ? '合計と一致しています。' : (d > 0 ? 'あと ' + yen(d) + ' 足りません。' : yen(-d) + ' 多すぎます。');
+  updateSteps();
+}
+
+async function submitExpense() {
+  const total = Number($('expTotal').value);
+  if (!(total > 0)) return toast('金額を入れてください');
+  if (S.needCheck && !$('checkAmt').checked) return toast('金額をレシートと見比べて、確認のチェックを入れてください');
+  if (S.parts.some(p => !p.category)) return toast('用途を選んでください');
+  if (S.parts.some(p => p.category === 'event' && !p.eventName.trim())) return toast('イベント名を入れてください');
+  const split = S.parts.length > 1;
+  const parts = S.parts.map(p => ({
+    category: p.category, eventName: p.eventName, eventDate: p.eventDate, desc: p.desc,
+    amount: split ? Number(p.amount) : total,
+  }));
+  if (split) {
+    if (parts.some(p => !(p.amount > 0))) return toast('各行の金額を入れてください');
+    if (splitDiff() !== 0) return toast('行の金額の合計が、レシートの合計と合っていません');
+  }
+  if (S.sending || !bigAmountOk(total)) return;
+  S.sending = true;
+  busy(true, S.uploading ? '写真の保存を待っています…' : '送信中…');
+  try {
+    if (S.uploading) { try { await S.uploading; } catch (e) {} }
+    if (S.hasPhoto && !S.receipt) {
+      busy(false);
+      if (!confirm('レシートの写真が保存できていません。写真なしで登録しますか？（あとで会計担当に写真を送ってください）')) return;
+    }
+    const payload = {
+      name: S.name, deviceId: S.device, date: $('expDate').value, store: val('expStore'),
+      receiptFileId: S.receipt && S.receipt.fileId, receiptUrl: S.receipt && S.receipt.url,
+      settle: S.settle, parts: parts,
+    };
+    busy(true, '送信中…');
+    let res;
+    try { res = await call('submitExpense', S.pass, payload); }
+    catch (e) {
+      if (!isDuplicateError(e)) throw e;
+      busy(false);
+      if (!confirm('同じ日付・同じ金額の支出が、もう台帳にあります（' + String(e.message || e).split('DUPLICATE:')[1] + '）。二重登録ではありませんか？\nそれでも登録する場合はOKを押してください。')) return;
+      busy(true, '送信中…');
+      res = await call('submitExpense', S.pass, Object.assign(payload, { allowDuplicate: true }));
+    }
+    done(res, '支出');
+  } catch (e) { toast('登録できませんでした：' + (e.message || e)); }
+  finally { busy(false); S.sending = false; }
+}
+
+// ---- 収入 ----
+function startIncome() {
+  S.incCat = '';
+  chipGroup('incCat', '', v => { S.incCat = v; layoutInc(); });
+  $('incBody').classList.add('hidden'); $('incPick').classList.remove('hidden');
+  whoLine('incWho');
+  const p = (S.init && S.init.prices) || { adult: 1000, student: 700 };
+  const tiers = document.querySelectorAll('#tiersBox .tier');
+  tiers[0].querySelector('input.price').value = p.adult; tiers[1].querySelector('input.price').value = p.student;
+  tiers.forEach(t => t.querySelector('.count').value = 0);
+  $('incAmount').value = ''; $('incDesc').value = ''; $('incEvent').value = '';
+  const h = $('holder'); h.innerHTML = '<option value="">選んでください</option>';
+  S.init.members.forEach(m => { const o = document.createElement('option'); o.value = m.name; o.textContent = m.label; h.append(o); });
+  h.value = '';
+  h.onchange = holderHint; holderHint();
+  go('inc');
+}
+function layoutInc() {
+  const c = S.incCat;
+  $('incBody').classList.toggle('hidden', !c); $('incPick').classList.toggle('hidden', !!c);
+  $('incEventBox').classList.toggle('hidden', c !== 'event');
+  const tierable = c === 'yakitori' || c === 'event';
+  if (!tierable) S.flat = true; else if (c === 'yakitori') S.flat = false;
+  $('tiersBox').classList.toggle('hidden', !tierable || S.flat);
+  $('flatBox').classList.toggle('hidden', tierable && !S.flat);
+  $('incDate').value = c === 'yakitori' ? lastThursday(today()) : today();
+  incDateLabel();
+  $('incDate').onchange = incDateLabel;
+  $('incDesc').placeholder = c === 'sale' ? '例：金属売却 6.5kg' : c === 'event' ? '例：参加費' : '内容';
+  calcInc();
+}
+function incDateLabel() { $('incDateLabel').textContent = (S.incCat === 'yakitori' ? '開催日：' : '日付：') + withWeekday($('incDate').value); }
+function toggleFlat() { S.flat = !S.flat; $('tiersBox').classList.toggle('hidden', S.flat); $('flatBox').classList.toggle('hidden', !S.flat); calcInc(); }
+function step(btn, d) { const i = btn.parentElement.querySelector('.count'); i.value = Math.max(0, (Number(i.value) || 0) + d); calcInc(); }
+function tiers() {
+  return Array.from(document.querySelectorAll('#tiersBox .tier')).map(t => ({
+    label: t.dataset.label, price: Number(t.querySelector('input.price').value) || 0, count: Number(t.querySelector('.count').value) || 0,
+  }));
+}
+function calcInc() {
+  const useTiers = !$('tiersBox').classList.contains('hidden');
+  const total = useTiers ? tiers().reduce((s, t) => s + t.price * t.count, 0) : (Number($('incAmount').value) || 0);
+  $('incTotal').textContent = yen(total);
+  return total;
+}
+function holderHint() {
+  if (!$('holder').value) { $('holderHint').innerHTML = '<span class="rust">お金を受け取って、今持っている人を選んでください。</span>'; return; }
+  $('holderHint').textContent = $('holder').value === S.init.adminName
+    ? '会計担当が受け取ったものとして記録します。'
+    : label($('holder').value) + 'さんが現金を預かっている「未回収」として記録します。';
+}
+async function submitIncome() {
+  const total = calcInc();
+  if (!S.incCat) return toast('種類を選んでください');
+  if (!(total > 0)) return toast('金額か人数を入れてください');
+  if (S.incCat === 'event' && !val('incEvent')) return toast('イベント名を入れてください');
+  if ((S.incCat === 'sale' || S.incCat === 'other') && !val('incDesc')) return toast('内容を入れてください');
+  if (!$('holder').value) { holderHint(); return toast('現金を今持っている人を選んでください'); }
+  if (S.sending || !bigAmountOk(total)) return;
+  const useTiers = !$('tiersBox').classList.contains('hidden');
+  const payload = {
+    name: S.name, deviceId: S.device, category: S.incCat, date: $('incDate').value,
+    eventName: val('incEvent'), desc: val('incDesc'), holder: $('holder').value,
+    tiers: useTiers ? tiers() : [], amount: useTiers ? 0 : Number($('incAmount').value),
+  };
+  S.sending = true;
+  busy(true);
+  try {
+    let res;
+    try { res = await call('submitIncome', S.pass, payload); }
+    catch (e) {
+      if (!isDuplicateError(e)) throw e;
+      busy(false);
+      if (!confirm('同じ日付・同じ金額の収入が、もう台帳にあります（' + String(e.message || e).split('DUPLICATE:')[1] + '）。ほかの人がもう登録していませんか？\nそれでも登録する場合はOKを押してください。')) return;
+      busy(true);
+      res = await call('submitIncome', S.pass, Object.assign(payload, { allowDuplicate: true }));
+    }
+    if (S.incCat === 'yakitori' && useTiers) { const t = tiers(); S.init.prices = { adult: t[0].price, student: t[1].price }; }
+    done(res, '収入');
+  } catch (e) { toast('登録できませんでした：' + (e.message || e)); }
+  finally { busy(false); S.sending = false; }
+}
+
+// ---- 登録後（伝票）・取り消し ----
+function done(res, kind) {
+  S.init.balance = res.balance;
+  const total = res.rows.reduce((s, r) => s + r.amount, 0);
+  $('slipNo').textContent = 'No.' + String(res.rows[0].row).padStart(4, '0');
+  $('slipDate').textContent = dotDate(today());
+  $('slipKind').textContent = kind + '・' + label(S.name);
+  $('slipItems').innerHTML = res.rows.map(r =>
+    '<div class="r" style="min-height:40px"><span class="t">' + esc(r.item) + '</span><span class="a">' + signed(r.amount) + '</span></div>').join('');
+  $('slipTotal').textContent = signed(total);
+  $('slipBal').textContent = S.init.isAdmin ? '登録後の残高 ' + yen(res.balance) : '';
+  $('slipUndo').onclick = () => doUndo(res.id, true);
+  go('done');
+  loadRecent(); loadSummary();
+}
+async function loadRecent() {
+  try {
+    const list = await call('getRecent', S.pass, S.device);
+    const box = $('recent');
+    if (!list.length) { box.innerHTML = '<div class="r"><span class="t sub">まだありません</span></div>'; return; }
+    box.innerHTML = '';
+    list.forEach(r => {
+      const it = document.createElement('div'); it.className = 'r';
+      it.innerHTML = '<div class="t">' + r.items.map(esc).join('<br>') + '<small class="num">' + esc(r.at) + '</small></div><button class="rowbtn">取り消す</button>';
+      it.querySelector('button').onclick = () => doUndo(r.id);
+      box.append(it);
+    });
+  } catch (e) { /* 表示だけなので無視 */ }
+}
+async function doUndo(id, fromSlip) {
+  if (!confirm('この登録を取り消しますか？')) return;
+  busy(true);
+  try {
+    await call('undo', S.pass, id, S.device);
+    const i = await call('getInit', S.pass); S.init.balance = i.balance;
+    toast('取り消しました');
+    if (fromSlip) go('home');
+    loadRecent(); loadSummary();
+  }
+  catch (e) { toast('取り消せませんでした：' + (e.message || e)); }
+  finally { busy(false); }
+}
+
+// ---- 管理 ----
+async function openAdmin() { busy(true, '読み込み中…'); try { S.admin = await call('getAdmin', S.pass); renderAdmin(S.admin); renderSummary(); go('admin'); } catch (e) { toast(e.message || e); } finally { busy(false); } }
+function renderAdmin(d) {
+  const group = (list, key) => list.reduce((m, x) => ((m[x[key]] = m[x[key]] || []).push(x), m), {});
+  // 精算待ち：人ごと
+  const pend = group(d.pending, 'name'); const pBox = $('pending'); pBox.innerHTML = '';
+  let pSum = 0;
+  Object.keys(pend).forEach(n => {
+    const rows = pend[n]; const s = rows.reduce((a, r) => a - r.amount, 0); pSum += s;
+    const g = document.createElement('div'); g.className = 'r';
+    g.innerHTML = '<div class="t"><b>' + esc(n) + '</b>' + rows.map(r => '<small><span class="num">' + esc(r.date) + '</span>　' + esc(r.item) + '　' + (/PayPay/.test(r.note) ? 'PayPay' : '振込') + '</small>').join('') +
+      '</div><span class="a rust">' + yen(s) + '</span><button class="rowbtn">送金済み</button>';
+    g.querySelector('button').onclick = () => mark(g, rows.map(r => r.row), 'settle', n + 'さんに' + yen(s) + 'を送金済みにしますか？');
+    pBox.append(g);
+  });
+  if (!d.pending.length) pBox.innerHTML = '<div class="r"><span class="t sub">ありません</span></div>';
+  $('pendSum').textContent = d.pending.length ? yen(pSum) : '';
+  // 未回収：保管者と日付ごと
+  const unc = group(d.uncollected.map(r => Object.assign({ key: r.holder + '|' + r.date }, r)), 'key'); const uBox = $('uncollected'); uBox.innerHTML = '';
+  let uSum = 0;
+  Object.keys(unc).forEach(k => {
+    const rows = unc[k]; const s = rows.reduce((a, r) => a + r.amount, 0); uSum += s;
+    const g = document.createElement('div'); g.className = 'r';
+    g.innerHTML = '<div class="t"><b>' + esc(rows[0].holder) + '</b><small class="num">' + esc(rows[0].date) + '</small>' + rows.map(r => '<small>' + esc(r.item) + '　' + signed(r.amount) + '</small>').join('') +
+      '</div><span class="a rust">' + yen(s) + '</span><button class="rowbtn">回収済み</button>';
+    g.querySelector('button').onclick = () => mark(g, rows.map(r => r.row), 'collect', rows[0].holder + 'さんから' + yen(s) + 'を回収済みにしますか？');
+    uBox.append(g);
+  });
+  if (!d.uncollected.length) uBox.innerHTML = '<div class="r"><span class="t sub">ありません</span></div>';
+  $('uncSum').textContent = d.uncollected.length ? yen(uSum) : '';
+}
+async function mark(rowEl, rows, kind, q) {
+  if (!confirm(q)) return;
+  busy(true);
+  try {
+    const d = await call('markDone', S.pass, rows, kind);
+    busy(false);
+    // 判子を押して行を薄くしてから、一覧を更新する
+    const btn = rowEl.querySelector('.rowbtn');
+    const st = document.createElement('span'); st.className = 'stamp pop'; st.textContent = '済';
+    btn.replaceWith(st);
+    rowEl.querySelector('.a').classList.remove('rust');
+    rowEl.classList.add('done');
+    S.admin = d;
+    setTimeout(() => { renderAdmin(d); renderSummary(); }, 900);
+    toast('記録しました');
+  }
+  catch (e) { busy(false); toast(e.message || e); }
+}
+
+boot();
+</script>
+</body>
+</html>
